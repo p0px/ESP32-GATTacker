@@ -1,0 +1,21 @@
+{
+  "name": "esp32-gattacker-installer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build && node scripts/sync_assets.mjs --dist",
+    "preview": "vite preview --host 127.0.0.1",
+    "sync-assets": "node scripts/sync_assets.mjs",
+    "test": "node --import tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "esp-web-tools": "10.5.2"
+  },
+  "devDependencies": {
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}

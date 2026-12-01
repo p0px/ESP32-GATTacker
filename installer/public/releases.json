@@ -1,0 +1,18 @@
+{
+  "esp32": {
+    "version": "v1.1.2",
+    "file": "esp-gattacker-v1.1.2.bin",
+    "sha256": "d058a2f8b3d9a977a3debf64cd6215493061ef91e6d784aebf24ed057b3c042a"
+  },
+  "flipper": {
+    "version": "v0.0.1",
+    "official": {
+      "file": "ESP32-GATTacker-official.fap",
+      "sha256": "509cd06ad943dd69ff33998bf2e23ccf85c5c7cae8984cb46b69f184a2e03ec6"
+    },
+    "unleashed": {
+      "file": "ESP32-GATTacker-unleashed.fap",
+      "sha256": "ad54823c335e0e843fccfec10840012fdc66561d41088f0934c7a3e8591ba386"
+    }
+  }
+}
