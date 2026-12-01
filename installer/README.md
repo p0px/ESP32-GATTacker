@@ -31,6 +31,7 @@ and backs up an existing install to a `.bak` file on the SD card.
 and copies only those binaries and their manifests. `npm test` checks the
 Flipper USB upload, readback, and backup with a simulated device.
 
-The **Publish installer** workflow deploys `dist/` to GitHub Pages when run
-from `main`. Set the repository's Pages source to **GitHub Actions** before
-the first run. Its address is `https://p0px.github.io/ESP32-GATTacker/`.
+The **Publish installer** workflow deploys `dist/` to GitHub Pages after
+installer changes land on `main`. It can also run manually. The repository's
+Pages source is **GitHub Actions**. The site is available at
+`https://p0px.github.io/ESP32-GATTacker/`.

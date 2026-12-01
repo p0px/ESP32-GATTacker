@@ -1,6 +1,11 @@
 name: Publish installer
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "installer/**"
+      - ".github/workflows/installer-pages.yml"
   workflow_dispatch:
 
 permissions: {}

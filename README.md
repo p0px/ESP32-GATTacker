@@ -22,6 +22,12 @@ controls it over GPIO UART and can save captures to SD.
 
 Use an ESP32-S3 with at least 4 MB of flash. PSRAM is recommended for packet captures.
 
+Use the [browser installer](https://p0px.github.io/ESP32-GATTacker/) to flash
+the ESP32-S3 over USB and install the optional Flipper Zero app. Open it in
+desktop Chrome, Edge, or Brave.
+
+For manual flashing:
+
 1. Download the merged `esp-gattacker-*.bin` image from
    [GitHub Releases](https://github.com/p0px/ESP32-GATTacker/releases).
 2. Flash the image with esptool:
