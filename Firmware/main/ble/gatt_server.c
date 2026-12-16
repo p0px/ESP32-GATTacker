@@ -131,13 +131,20 @@ void server_event(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if,
                                           esp_timer_get_time()};
       }
       get_uuid_for_handle(target_handle, uuid);
+      char parent_uuid[38] = {0};
+      if (isDescriptor)
+        get_uuid_for_handle(get_desc_parent_char_handle(target_handle), parent_uuid);
+      // ESP-IDF owns the target's Service Changed subscription and suppresses
+      // completion callbacks for writes to its CCCD. The phone's CCCD is local.
+      bool local_cccd = isDescriptor && !strcmp(uuid, "2902") &&
+          !strcmp(parent_uuid, "2a05");
 
       esp_gatt_write_type_t write_type = param->write.need_rsp
         ? ESP_GATT_WRITE_TYPE_RSP
         : ESP_GATT_WRITE_TYPE_NO_RSP;
 
       // Handle Descriptor Notfiy/Indicate
-      if (isDescriptor && param->write.len == 2) {
+      if (isDescriptor && param->write.len == 2 && !local_cccd) {
         /*
          * We need to enabled the notification for the PARENT
          * characterics, not this desc handle..
@@ -201,7 +208,7 @@ void server_event(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if,
         hex_value
       );
 
-      bool accepted = !connected || write_queue_add(param->write.conn_id,
+      bool accepted = local_cccd || !connected || write_queue_add(param->write.conn_id,
           target_handle, isDescriptor, param->write.need_rsp,
           write_value, write_len);
       if (!accepted) {
@@ -253,9 +260,10 @@ void server_event(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if,
 
 after_find_write:
       free(write_value);
-      // Connected writes are acknowledged only by their matching target
-      // completion callback. Cached writes can complete immediately.
-      if (!connected && param->write.need_rsp) finish_pending_write(ESP_GATT_OK);
+      // Cached writes and the local Service Changed CCCD complete immediately.
+      // Other connected writes wait for a matching target completion.
+      if ((!connected || local_cccd) && param->write.need_rsp)
+        finish_pending_write(ESP_GATT_OK);
 
       break;
     }
