@@ -7,6 +7,27 @@ const dist = process.argv.includes("--dist") ? new URL("dist/", root) : null;
 const releases = JSON.parse(await readFile(new URL("public/releases.json", root), "utf8"));
 const manifest = JSON.parse(await readFile(new URL("public/manifest.json", root), "utf8"));
 
+// CI builds the FAPs on Linux, which can change their bytes from local builds.
+// Use GitHub's release digests for the files actually published to users.
+if (dist) {
+  const version = releases.flipper.version;
+  const url = `https://api.github.com/repos/p0px/ESP32-GATTacker-Flipper/releases/tags/${version}`;
+  const response = await fetch(url, { headers: { Accept: "application/vnd.github+json" } });
+  if (response.ok) {
+    const release = await response.json();
+    const published = new Map(release.assets.map((asset) => [asset.name, asset.digest]));
+    for (const asset of Object.values(releases.flipper.builds)) {
+      const digest = published.get(asset.file);
+      if (typeof digest !== "string" || !/^sha256:[0-9a-f]{64}$/.test(digest)) {
+        throw new Error(`${asset.file}: missing GitHub release checksum`);
+      }
+      asset.sha256 = digest.slice(7);
+    }
+  } else if (response.status !== 404) {
+    throw new Error(`Flipper release metadata: HTTP ${response.status}`);
+  }
+}
+
 if (manifest.version !== releases.esp32.version.slice(1)) {
   throw new Error("ESP32 manifest and release versions differ");
 }
@@ -47,15 +68,14 @@ function digest(bytes) {
 await mkdir(cache, { recursive: true });
 if (dist) {
   await mkdir(new URL("firmware/", dist), { recursive: true });
-  for (const file of ["manifest.json", "releases.json"]) {
-    await copyFile(new URL(`public/${file}`, root), new URL(file, dist));
-  }
+  await copyFile(new URL("public/manifest.json", root), new URL("manifest.json", dist));
+  await writeFile(new URL("releases.json", dist), JSON.stringify(releases, null, 2));
 }
 
 const assets = [
   ["ESP32-GATTacker", releases.esp32.version, releases.esp32],
-  ["ESP32-GATTacker-Flipper", releases.flipper.version, releases.flipper.official],
-  ["ESP32-GATTacker-Flipper", releases.flipper.version, releases.flipper.unleashed],
+  ...Object.values(releases.flipper.builds).map((asset) =>
+    ["ESP32-GATTacker-Flipper", releases.flipper.version, asset]),
 ];
 for (const [repository, version, asset] of assets) {
   const bytes = await readAsset(repository, version, asset);

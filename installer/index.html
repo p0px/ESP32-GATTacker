@@ -3,34 +3,93 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0c0f0c" />
+    <meta name="theme-color" content="#454545" />
     <meta name="description" content="Install ESP32-GATTacker and its Flipper app." />
     <link rel="icon" href="data:," />
-    <title>Install | ESP32-GATTacker</title>
+    <title>Install ESP32-GATTacker</title>
   </head>
   <body>
     <header class="topbar">
       <div class="wrap topbar-inner">
-        <a class="brand" href="./">ESP32<span>-</span>GATTacker</a>
+        <a class="brand" href="./">ESP32-GATTacker</a>
         <a class="top-link" href="https://github.com/p0px/ESP32-GATTacker"
-          target="_blank" rel="noopener noreferrer">SOURCE</a>
+          target="_blank" rel="noopener noreferrer">SOURCE ↗</a>
       </div>
     </header>
 
     <main class="wrap">
-      <h1 class="sr-only">ESP32-GATTacker installer</h1>
+      <div class="intro">
+        <h1>Install ESP32-GATTacker</h1>
+        <p>Set up the board, flash its firmware, then install the Flipper app.</p>
+      </div>
+
+      <section class="setup module" aria-labelledby="setup-title">
+        <div class="module-body">
+          <h2 id="setup-title">Before you start</h2>
+          <ol class="setup-steps">
+            <li>
+              <span class="step-number" aria-hidden="true">01</span>
+              <div><h3>Enable 5 V GPIO</h3>
+                <p>On the Flipper Zero, open GPIO and enable 5 V output before using
+                  the board with the Flipper.</p></div>
+            </li>
+            <li>
+              <span class="step-number" aria-hidden="true">02</span>
+              <div><h3>Connect the board by USB</h3>
+                <p>Plug a USB-C data cable into the ESP32-S3 board and your computer.</p></div>
+            </li>
+            <li>
+              <span class="step-number" aria-hidden="true">03</span>
+              <div><h3>Flash the ESP32</h3>
+                <p>Confirm the settings warning below, then select
+                  <a href="#esp-title">Flash firmware</a>.</p></div>
+            </li>
+            <li>
+              <span class="step-number" aria-hidden="true">04</span>
+              <div><h3>Install the Flipper app</h3>
+                <p>Connect the Flipper by USB, then use
+                  <a href="#flipper-title">Detect &amp; install app</a>. The page picks the build.</p></div>
+            </li>
+          </ol>
+        </div>
+      </section>
       <div class="modules">
         <section class="module firmware" aria-labelledby="esp-title">
-          <div class="module-top">
-            <span class="module-id">01 / FIRMWARE</span>
-            <span id="esp-version" class="version">CHECKING…</span>
-          </div>
           <div class="module-body">
-            <h2 id="esp-title">Flash the ESP32</h2>
-            <p>Connect the ESP32-S3 to your computer using its USB data port.</p>
-            <div class="port-line" aria-label="Computer USB port to ESP32-S3">
-              <span>COMPUTER</span><span class="wire" aria-hidden="true"></span>
-              <span>ESP32-S3</span>
+            <div class="heading-row">
+              <h2 id="esp-title">Flash the ESP32</h2>
+              <span id="esp-version" class="version">CHECKING…</span>
+            </div>
+            <p>Use the board’s USB data port. Select your board when the browser asks
+              for a serial connection.</p>
+            <div id="firmware-diagram" class="port-line" data-state="idle"
+              aria-label="Computer USB connection to ESP32-S3">
+              <div class="port-device">
+                <svg viewBox="0 0 86 56" aria-hidden="true">
+                  <rect x="8" y="4" width="70" height="44" rx="3" />
+                  <path d="M8 48H2l3 5h76l3-5H8M37 48h12" stroke-linejoin="round" />
+                  <path d="m30 18 8 7-8 7m13 0h13" class="signal" />
+                </svg>
+                <span>COMPUTER</span>
+              </div>
+              <span class="wire" aria-hidden="true"><i></i></span>
+              <div class="port-device board-device">
+                <svg viewBox="0 0 160 96" aria-hidden="true">
+                  <path class="board-shell" d="M29 16h95V7h27v9h4v58h-7v5h-17v4H99v-5H79v5H41v-4H29v-8h-3V24h3z" />
+                  <path class="usb" d="M26 37H9v18h17m-14-15h11m-11 12h11" />
+                  <path class="pins" d="M38 79v15m8-15v15m8-15v15m8-15v15m8-15v15m8-15v15
+                    M111 79v15m8-15v15m8-15v15m8-15v15m8-15v15m8-15v15" />
+                  <rect class="module-chip" x="113" y="22" width="34" height="32" rx="2" />
+                  <path class="chip-lines" d="M118 29h24m-24 5h18m-18 5h24m-24 5h19" />
+                  <path class="trace" d="M38 31h24m-8 9h23m20-10h9M37 66h18m43 0h14" />
+                  <rect class="board-button" x="66" y="55" width="15" height="15" rx="2" />
+                  <circle cx="73.5" cy="62.5" r="4" />
+                  <rect class="board-button" x="96" y="55" width="15" height="15" rx="2" />
+                  <circle cx="103.5" cy="62.5" r="4" />
+                  <circle class="lamp" cx="91" cy="41" r="3" />
+                </svg>
+                <span>ESP32-S3</span>
+              </div>
             </div>
             <label class="confirm">
               <input id="erase-confirm" type="checkbox" />
@@ -48,52 +107,70 @@
           </div>
         </section>
 
-        <section class="module network" aria-labelledby="wifi-title">
-          <div class="module-top"><span class="module-id">02 / NETWORK</span></div>
-          <div class="module-body">
-            <h2 id="wifi-title">Join Wi-Fi</h2>
-            <p>Use the ESP32’s setup hotspot to scan and connect to a network.</p>
-            <dl class="ap-details">
-              <div><dt>DEFAULT HOTSPOT</dt><dd>ESP_WIFI</dd></div>
-              <div><dt>PASSWORD</dt><dd>gattattack</dd></div>
-            </dl>
-            <ol class="instructions">
-              <li>Connect your computer or phone to the ESP32 hotspot.</li>
-              <li>Change the setup AP password and choose <b>Join network + setup AP</b>.</li>
-              <li>Use <b>Find networks</b>, enable the network password, then save.</li>
-            </ol>
-            <a class="board-link" href="http://1.3.3.7/settings"
-              target="_blank" rel="noopener noreferrer">OPEN BOARD SETTINGS</a>
-            <p class="aside">Open this link while connected to the ESP32 hotspot.</p>
-          </div>
-        </section>
-
         <section class="module flipper" aria-labelledby="flipper-title">
-          <div class="module-top">
-            <span class="module-id">03 / OPTIONAL COMPANION</span>
-            <span id="flipper-version" class="version">CHECKING…</span>
-          </div>
           <div class="module-body flipper-body">
             <div class="flipper-copy">
-              <h2 id="flipper-title">Flipper Zero app</h2>
-              <p>Control the ESP32 over GPIO UART. Insert the Flipper SD card and close
-                GATTacker on the Flipper before installing.</p>
+              <div class="heading-row">
+                <h2 id="flipper-title">Flipper Zero app</h2>
+                <span id="flipper-version" class="version">CHECKING…</span>
+              </div>
+              <p>Insert the Flipper SD card, connect the Flipper to your computer by
+                USB, and close GATTacker on the Flipper before installing. The installer
+                detects your firmware and picks the matching app.</p>
             </div>
             <div class="flipper-controls">
-              <fieldset>
-                <legend>FLIPPER FIRMWARE</legend>
-                <label><input type="radio" name="variant" value="official" checked />
-                  Official</label>
-                <label><input type="radio" name="variant" value="unleashed" />
-                  Unleashed</label>
-              </fieldset>
+              <dl class="compatibility">
+                <div>
+                  <dt>Official</dt>
+                  <dd><span>1.4.3 · API 87</span>
+                    <a id="download-official-api87" href="#" download hidden>Download .fap</a></dd>
+                  <dd><span>1.5.1 · API 88</span>
+                    <a id="download-official-api88" href="#" download hidden>Download .fap</a></dd>
+                </div>
+                <div>
+                  <dt>Unleashed</dt>
+                  <dd><span>089 · API 87</span>
+                    <a id="download-unleashed-api87" href="#" download hidden>Download .fap</a></dd>
+                  <dd><span>090 · API 88</span>
+                    <a id="download-unleashed-api88" href="#" download hidden>Download .fap</a></dd>
+                  <dd><span>094 · API 88</span>
+                    <a id="download-unleashed-094-api88" href="#" download hidden>Download .fap</a></dd>
+                </div>
+              </dl>
+              <p class="compatibility-note">Check your version in Settings → About.
+                Automatic installation supports the releases listed above. Other versions need
+                a build made with their matching SDK.</p>
               <div class="action-row">
                 <button id="flipper-install" class="primary" type="button" disabled>
-                  INSTALL APP
+                  DETECT &amp; INSTALL APP
                 </button>
-                <a id="flipper-download" href="#" download hidden>Download .fap</a>
               </div>
               <p id="flipper-status" class="status" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+        </section>
+        <section class="module network" aria-labelledby="wifi-title">
+          <div class="module-body">
+            <h2 id="wifi-title">Connection / first use</h2>
+            <div class="connection-paths">
+              <section class="connection-path" aria-labelledby="flipper-connection-title">
+                <h3 id="flipper-connection-title">With Flipper Zero</h3>
+                <p>Attach the board with 5 V GPIO enabled.</p>
+                <p class="menu-path">Apps → GPIO → ESP32-GATTacker</p>
+                <p>Open the app and connect the board to your Wi-Fi network there.</p>
+              </section>
+              <section class="connection-path" aria-labelledby="browser-connection-title">
+                <h3 id="browser-connection-title">With a phone or computer</h3>
+                <p>Join the board’s setup hotspot:</p>
+                <dl class="ap-details">
+                  <div><dt>Network</dt><dd>ESP_WIFI</dd></div>
+                  <div><dt>Password</dt><dd>gattattack</dd></div>
+                </dl>
+                <p>Open board settings. Choose <b>Join network + setup AP</b>, then
+                  <b>Find networks</b>. Enter your Wi-Fi password and save.</p>
+                <a class="board-link" href="http://1.3.3.7/settings"
+                  target="_blank" rel="noopener noreferrer">Open board settings ↗</a>
+              </section>
             </div>
           </div>
         </section>

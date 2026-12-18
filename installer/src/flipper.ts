@@ -17,6 +17,62 @@ type Pending = {
   timer: ReturnType<typeof setTimeout>;
 };
 
+export type FirmwareInfo = {
+  version: string;
+  apiMajor: number | null;
+  apiMinor: number | null;
+  fork: string | null;
+  originGit: string | null;
+};
+
+export type FirmwareVariant = "official" | "unleashed";
+export type SupportedApi = "87" | "88";
+export type AppBuildId = "official-api87" | "official-api88" | "unleashed-api87" |
+  "unleashed-api88" | "unleashed-094-api88";
+export type AppBuild = { id: AppBuildId; variant: FirmwareVariant; api: SupportedApi };
+
+export function selectBuild(info: FirmwareInfo): AppBuild {
+  if (info.apiMajor === null) {
+    throw new Error("Could not read the Flipper firmware API. Check Settings → About.");
+  }
+  const api = String(info.apiMajor);
+  if (api !== "87" && api !== "88") {
+    throw new Error(`Flipper firmware ${info.version} uses API ${api}. ` +
+      "This installer supports API 87 and 88. Update your Flipper or build from source.");
+  }
+  const fork = info.fork?.trim().toLowerCase();
+  const origin = info.originGit?.toLowerCase() ?? "";
+  const official = fork === "official" ||
+    origin.includes("flipperdevices/flipperzero-firmware");
+  const unleashed = fork === "unleashed" ||
+    origin.includes("darkflippers/unleashed-firmware");
+  if (official && !unleashed) {
+    const expected = api === "87" ? "1.4.3" : "1.5.1";
+    if (info.version !== expected) {
+      throw new Error(`Official ${info.version} (API ${api}) needs a matching app build. ` +
+        "Update to a listed release or build from source.");
+    }
+    return { id: `official-api${api}`, variant: "official", api };
+  }
+  if (unleashed && !official) {
+    const release = /^unlshd-(\d{3})[a-z]?$/i.exec(info.version);
+    const number = release ? Number(release[1]) : null;
+    if (number === 89 && api === "87") {
+      return { id: "unleashed-api87", variant: "unleashed", api };
+    }
+    if (number === 90 && api === "88") {
+      return { id: "unleashed-api88", variant: "unleashed", api };
+    }
+    if (number === 94 && api === "88") {
+      return { id: "unleashed-094-api88", variant: "unleashed", api };
+    }
+    throw new Error(`Unleashed ${info.version} (API ${api}) needs a matching app build. ` +
+      "Update to a listed release or build from source.");
+  }
+  throw new Error("Could not identify Official or Unleashed firmware. " +
+    "Use a manual download or build the app for your firmware.");
+}
+
 type SerialPort = {
   readable: ReadableStream<Uint8Array> | null;
   writable: WritableStream<Uint8Array> | null;
@@ -124,7 +180,7 @@ export class FlipperClient {
     this.port = null;
   }
 
-  async firmwareLabel(): Promise<string> {
+  async firmwareInfo(): Promise<FirmwareInfo> {
     const frames = await this.request(32, new Uint8Array());
     const details = new Map<string, string>();
     for (const frame of frames) {
@@ -134,13 +190,25 @@ export class FlipperClient {
       const value = stringField(fields, 2);
       if (key && value) details.set(key, value);
     }
-    return details.get("firmware.version") ?? "Flipper connected";
+    const apiPart = (key: string): number | null => {
+      const value = details.get(key);
+      return value && /^\d+$/.test(value) ? Number(value) : null;
+    };
+    return {
+      // DeviceInfo RPC joins property segments with underscores.
+      version: details.get("firmware_version") ?? "unknown version",
+      apiMajor: apiPart("firmware_api_major"),
+      apiMinor: apiPart("firmware_api_minor"),
+      fork: details.get("firmware_origin_fork") ?? null,
+      originGit: details.get("firmware_origin_git") ?? null,
+    };
   }
 
   async install(bytes: Uint8Array, progress: (message: string) => void): Promise<void> {
     const directory = "/ext/apps/GPIO";
-    const destination = `${directory}/ESP32-GATTacker.fap`;
-    const temporary = `${directory}/.ESP32-GATTacker.tmp`;
+    const destination = `${directory}/gattacker.fap`;
+    const legacy = `${directory}/ESP32-GATTacker.fap`;
+    const temporary = `${directory}/.gattacker.tmp`;
     await this.mkdir("/ext/apps");
     await this.mkdir(directory);
     if (await this.exists(temporary)) await this.request(12, textField(1, temporary));
@@ -153,7 +221,7 @@ export class FlipperClient {
     }
     let backup: string | null = null;
     if (await this.exists(destination)) {
-      backup = `${directory}/.ESP32-GATTacker-${Date.now()}.bak`;
+      backup = `${directory}/.gattacker-${Date.now()}.bak`;
       await this.rename(destination, backup);
     }
     try {
@@ -161,6 +229,9 @@ export class FlipperClient {
     } catch (error) {
       if (backup) await this.rename(backup, destination).catch(() => undefined);
       throw error;
+    }
+    if (await this.exists(legacy)) {
+      await this.rename(legacy, `${directory}/.ESP32-GATTacker-${Date.now()}.bak`);
     }
     progress("Installed in Apps → GPIO. The previous app was backed up if present.");
   }

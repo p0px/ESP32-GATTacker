@@ -1,21 +1,22 @@
 import "esp-web-tools/dist/install-button.js";
-import { FlipperClient } from "./flipper";
+import { FlipperClient, selectBuild } from "./flipper";
+import type { AppBuildId } from "./flipper";
 import "./style.css";
 
 type ReleaseAsset = { file: string; sha256: string };
 type Releases = {
   esp32: ReleaseAsset & { version: string };
-  flipper: { version: string; official: ReleaseAsset; unleashed: ReleaseAsset };
+  flipper: { version: string; builds: Record<AppBuildId, ReleaseAsset> };
 };
 
 const eraseConfirm = required<HTMLInputElement>("erase-confirm");
 const espInstall = required<HTMLElement>("esp-install");
 const espStatus = required<HTMLElement>("esp-status");
+const firmwareDiagram = required<HTMLElement>("firmware-diagram");
 const espDownload = required<HTMLAnchorElement>("esp-download");
 const espPlaceholder = required<HTMLButtonElement>("esp-placeholder");
 const flipperInstall = required<HTMLButtonElement>("flipper-install");
 const flipperStatus = required<HTMLElement>("flipper-status");
-const flipperDownload = required<HTMLAnchorElement>("flipper-download");
 let releases: Releases | null = null;
 let espReady = false;
 const usbSupported = window.isSecureContext && "serial" in navigator;
@@ -28,11 +29,6 @@ function required<T extends HTMLElement>(id: string): T {
 
 function assetUrl(file: string): string {
   return new URL(`./firmware/${file}`, document.baseURI).href;
-}
-
-function variant(): "official" | "unleashed" {
-  const selected = document.querySelector<HTMLInputElement>('input[name="variant"]:checked');
-  return selected?.value === "unleashed" ? "unleashed" : "official";
 }
 
 function showStatus(element: HTMLElement, message: string, error = false): void {
@@ -58,6 +54,45 @@ function updateEspButton(): void {
   espPlaceholder.hidden = !espInstall.hidden;
 }
 
+function watchFlashMotion(): void {
+  let activeDialog: HTMLElement | null = null;
+  let dialogObserver: MutationObserver | null = null;
+
+  function sync(): void {
+    const dialog = document.querySelector<HTMLElement>("ewt-install-dialog");
+    if (dialog !== activeDialog) {
+      dialogObserver?.disconnect();
+      activeDialog = dialog;
+      if (dialog) {
+        dialogObserver = new MutationObserver(sync);
+        dialogObserver.observe(dialog, { attributes: true, attributeFilter: ["state"] });
+        if (dialog.shadowRoot) {
+          dialogObserver.observe(dialog.shadowRoot, { childList: true, subtree: true });
+        }
+      }
+    }
+
+    if (!dialog || dialog.getAttribute("state") !== "INSTALL") {
+      if (firmwareDiagram.dataset.state === "running") firmwareDiagram.dataset.state = "idle";
+      return;
+    }
+
+    // ESP Web Tools renders the real flash progress in its dialog's shadow root.
+    const root = dialog.shadowRoot;
+    const message = root?.querySelector("ewt-page-message") as
+      (HTMLElement & { label?: string }) | null;
+    if (message?.label === "Installation complete!") {
+      firmwareDiagram.dataset.state = "done";
+    } else if (root?.querySelector("ewt-page-progress")) {
+      firmwareDiagram.dataset.state = "running";
+    } else if (firmwareDiagram.dataset.state === "running") {
+      firmwareDiagram.dataset.state = "idle";
+    }
+  }
+
+  new MutationObserver(sync).observe(document.body, { childList: true });
+}
+
 async function prepareEsp(asset: ReleaseAsset): Promise<void> {
   showStatus(espStatus, "Checking firmware image…");
   try {
@@ -73,13 +108,6 @@ async function prepareEsp(asset: ReleaseAsset): Promise<void> {
   }
 }
 
-function updateFlipperDownload(): void {
-  if (!releases) return;
-  const asset = releases.flipper[variant()];
-  flipperDownload.href = assetUrl(asset.file);
-  flipperDownload.download = asset.file;
-}
-
 async function loadReleases(): Promise<void> {
   try {
     const response = await fetch(new URL("./releases.json", document.baseURI));
@@ -87,16 +115,19 @@ async function loadReleases(): Promise<void> {
     releases = await response.json() as Releases;
     required<HTMLElement>("esp-version").textContent = releases.esp32.version;
     required<HTMLElement>("flipper-version").textContent = releases.flipper.version;
-    updateFlipperDownload();
     void prepareEsp(releases.esp32);
     showStatus(flipperStatus, "Checking the Flipper app files…");
-    const checks = await Promise.allSettled([
-      readVerified(releases.flipper.official),
-      readVerified(releases.flipper.unleashed),
-    ]);
+    const builds = releases.flipper.builds;
+    const choices = Object.entries(builds).map(([id, asset]) => ({ id, asset }));
+    const checks = await Promise.allSettled(choices.map(({ asset }) => readVerified(asset)));
     const appFailure = checks.find((check) => check.status === "rejected");
     if (!appFailure) {
-      flipperDownload.hidden = false;
+      for (const { id, asset } of choices) {
+        const link = required<HTMLAnchorElement>(`download-${id}`);
+        link.href = assetUrl(asset.file);
+        link.download = asset.file;
+        link.hidden = false;
+      }
     } else if (appFailure.status === "rejected") {
       showStatus(flipperStatus, appFailure.reason.message, true);
     }
@@ -118,15 +149,17 @@ async function loadReleases(): Promise<void> {
 
 async function installFlipper(): Promise<void> {
   if (!releases) return;
-  const asset = releases.flipper[variant()];
   const client = new FlipperClient();
   flipperInstall.disabled = true;
   showStatus(flipperStatus, "Select the Flipper USB port…");
   try {
     // Port selection must happen before an asynchronous download to retain user activation.
     await client.connect();
-    const firmware = await client.firmwareLabel();
-    showStatus(flipperStatus, `Connected to Flipper (${firmware}). Checking app…`);
+    const firmware = await client.firmwareInfo();
+    const build = selectBuild(firmware);
+    const asset = releases.flipper.builds[build.id];
+    showStatus(flipperStatus,
+      `Detected ${build.variant} ${firmware.version} (API ${build.api}). Checking app…`);
     const bytes = await readVerified(asset);
     await client.install(bytes, (message) => showStatus(flipperStatus, message));
   } catch (error) {
@@ -143,8 +176,6 @@ async function installFlipper(): Promise<void> {
 }
 
 eraseConfirm.addEventListener("change", updateEspButton);
-document.querySelectorAll<HTMLInputElement>('input[name="variant"]').forEach((input) => {
-  input.addEventListener("change", updateFlipperDownload);
-});
 flipperInstall.addEventListener("click", () => void installFlipper());
+watchFlashMotion();
 void loadReleases();

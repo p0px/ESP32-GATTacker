@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FlipperClient } from "../src/flipper";
+import { FlipperClient, selectBuild } from "../src/flipper";
 import {
   bytesField,
   concat,
@@ -13,12 +13,16 @@ import {
   varint,
 } from "../src/protobuf";
 
-const destination = "/ext/apps/GPIO/ESP32-GATTacker.fap";
+const destination = "/ext/apps/GPIO/gattacker.fap";
+const legacy = "/ext/apps/GPIO/ESP32-GATTacker.fap";
 const encoder = new TextEncoder();
 
 /** Simulate the documented USB RPC storage responses, including chunked file I/O. */
 function fakeFlipper(): Map<string, Uint8Array> {
-  const files = new Map<string, Uint8Array>([[destination, encoder.encode("old app")]]);
+  const files = new Map<string, Uint8Array>([
+    [destination, encoder.encode("old app")],
+    [legacy, encoder.encode("legacy app")],
+  ]);
   let controller: ReadableStreamDefaultController<Uint8Array>;
   let input = new Uint8Array();
   let writing: Uint8Array[] = [];
@@ -48,7 +52,20 @@ function fakeFlipper(): Map<string, Uint8Array> {
         break;
       case 32:
         reply(frame.id, 33, concat([
-          textField(1, "firmware.version"), textField(2, "1.4.0"),
+          textField(1, "firmware_version"), textField(2, "1.5.1"),
+        ]), 0, true);
+        reply(frame.id, 33, concat([
+          textField(1, "firmware_api_major"), textField(2, "88"),
+        ]), 0, true);
+        reply(frame.id, 33, concat([
+          textField(1, "firmware_api_minor"), textField(2, "2"),
+        ]), 0, true);
+        reply(frame.id, 33, concat([
+          textField(1, "firmware_origin_fork"), textField(2, "Official"),
+        ]), 0, true);
+        reply(frame.id, 33, concat([
+          textField(1, "firmware_origin_git"),
+          textField(2, "https://github.com/flipperdevices/flipperzero-firmware"),
         ]));
         break;
       case 13:
@@ -142,14 +159,54 @@ test("uploads, reads back, and backs up an existing Flipper app", async () => {
   const progress: string[] = [];
   try {
     await client.connect();
-    assert.equal(await client.firmwareLabel(), "1.4.0");
+    assert.deepEqual(await client.firmwareInfo(), {
+      version: "1.5.1",
+      apiMajor: 88,
+      apiMinor: 2,
+      fork: "Official",
+      originGit: "https://github.com/flipperdevices/flipperzero-firmware",
+    });
     await client.install(app, (message) => progress.push(message));
     assert.deepEqual(files.get(destination), app);
+    assert.equal(files.has(legacy), false);
     const backups = [...files.entries()].filter(([path]) => path.endsWith(".bak"));
-    assert.equal(backups.length, 1);
-    assert.deepEqual(backups[0][1], encoder.encode("old app"));
+    assert.equal(backups.length, 2);
+    assert.ok(backups.some(([, bytes]) => new TextDecoder().decode(bytes) === "old app"));
+    assert.ok(backups.some(([, bytes]) => new TextDecoder().decode(bytes) === "legacy app"));
     assert.match(progress.at(-1) ?? "", /Installed in Apps/);
   } finally {
     await client.close();
   }
+});
+
+test("selects each app build from the connected firmware", () => {
+  const official = {
+    version: "1.5.1",
+    apiMajor: 88,
+    apiMinor: 2,
+    fork: "Official",
+    originGit: null,
+  };
+  assert.deepEqual(selectBuild(official),
+    { id: "official-api88", variant: "official", api: "88" });
+  assert.deepEqual(selectBuild({ ...official, version: "1.4.3", apiMajor: 87 }),
+    { id: "official-api87", variant: "official", api: "87" });
+  const unleashed = { ...official, fork: "Unleashed", originGit: null };
+  assert.deepEqual(selectBuild({ ...unleashed, version: "unlshd-089", apiMajor: 87 }),
+    { id: "unleashed-api87", variant: "unleashed", api: "87" });
+  assert.deepEqual(selectBuild({ ...unleashed, version: "unlshd-090" }),
+    { id: "unleashed-api88", variant: "unleashed", api: "88" });
+  assert.deepEqual(selectBuild({ ...unleashed, version: "unlshd-094e" }),
+    { id: "unleashed-094-api88", variant: "unleashed", api: "88" });
+  assert.deepEqual(selectBuild({ ...official, fork: null,
+    version: "unlshd-094e",
+    originGit: "https://github.com/DarkFlippers/unleashed-firmware" }),
+    { id: "unleashed-094-api88", variant: "unleashed", api: "88" });
+  assert.throws(() => selectBuild({ ...unleashed, version: "unlshd-093" }),
+    /matching app build/);
+  assert.throws(() => selectBuild({ ...official, version: "1.5.2" }),
+    /matching app build/);
+  assert.throws(() => selectBuild({ ...official, apiMajor: 86 }), /API 87 and 88/);
+  assert.throws(() => selectBuild({ ...official, apiMajor: null }), /Could not read/);
+  assert.throws(() => selectBuild({ ...official, fork: "Momentum" }), /Could not identify/);
 });
