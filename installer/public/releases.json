@@ -9,23 +9,23 @@
     "builds": {
       "official-api87": {
           "file": "ESP32-GATTacker-official-api87.fap",
-          "sha256": "0c9db671105943ea6cf322c40f124edd9380a816abb160e6acaebe659046a676"
+          "sha256": "6ae1045672f0bfd1a1eff329a8c4bc2086e6f2af8930bb8414aee3e0af832b58"
       },
       "official-api88": {
           "file": "ESP32-GATTacker-official-api88.fap",
-          "sha256": "b06c034f5e4e08ac79ad8ea9304ab6f2cfe3dbb57b0681170b92dfc57c73fd1a"
+          "sha256": "ebc8132a0b91b6a7b42259a2b9700a90554bcad2ad1461819429ac260b598d47"
       },
       "unleashed-api87": {
           "file": "ESP32-GATTacker-unleashed-api87.fap",
-          "sha256": "7b38e7413f6cec3166b1d9bcb88b5bb1ff364cb66f4b499cec0cbaad59b76e95"
+          "sha256": "37c6e81e0436ff89b9612faad2a1e9ae22b4fc226eeefaaec923d9663293baba"
       },
       "unleashed-api88": {
           "file": "ESP32-GATTacker-unleashed-api88.fap",
-          "sha256": "3c8266a116d989dc5cf3208e5bd540c7672be11d24cccf09d301b0a33383104c"
+          "sha256": "a15b54ca8221e1187e1f1b6af70fe12733b9fc53890335971b88e4ccf867e4eb"
       },
       "unleashed-094-api88": {
         "file": "ESP32-GATTacker-unleashed-094-api88.fap",
-        "sha256": "406d90b81e9835e08726fc2dec625b94bd23e4609d33b4dfc935907fe0aca163"
+        "sha256": "1a3dff4eb03a5f32154c7ab457d3a0cb1cd1bbf9ca35ac4f6d57f7d8e0dfda74"
       }
     }
   }
