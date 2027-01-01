@@ -15,7 +15,10 @@ async function releaseInfo(repository, version) {
   const response = await fetch(`https://api.github.com/repos/p0px/${repository}/releases/tags/${version}`,
     { headers: { Accept: "application/vnd.github+json" } });
   if (!response.ok) throw new Error(`${repository} ${version}: HTTP ${response.status}`);
-  return response.json();
+  const release = await response.json();
+  if (release.draft || release.prerelease || release.immutable !== true)
+    throw new Error(`${repository} ${version}: expected an immutable stable release`);
+  return release;
 }
 function publishedDigest(release, file) {
   const asset = release.assets.find(asset => asset.name === file);
@@ -64,27 +67,6 @@ if (process.argv.includes("--update-releases")) {
   releases.flipper = { version: flipperVersion, builds };
   manifest.version = esp32Version.slice(1);
   manifest.builds[0].parts[0].path = `firmware/${file}`;
-}
-
-// CI builds the FAPs on Linux, which can change their bytes from local builds.
-// Use GitHub's release digests for the files actually published to users.
-if (dist) {
-  const version = releases.flipper.version;
-  const url = `https://api.github.com/repos/p0px/ESP32-GATTacker-Flipper/releases/tags/${version}`;
-  const response = await fetch(url, { headers: { Accept: "application/vnd.github+json" } });
-  if (response.ok) {
-    const release = await response.json();
-    const published = new Map(release.assets.map((asset) => [asset.name, asset.digest]));
-    for (const asset of Object.values(releases.flipper.builds)) {
-      const digest = published.get(asset.file);
-      if (typeof digest !== "string" || !/^sha256:[0-9a-f]{64}$/.test(digest)) {
-        throw new Error(`${asset.file}: missing GitHub release checksum`);
-      }
-      asset.sha256 = digest.slice(7);
-    }
-  } else if (response.status !== 404) {
-    throw new Error(`Flipper release metadata: HTTP ${response.status}`);
-  }
 }
 
 if (manifest.version !== releases.esp32.version.slice(1)) {
