@@ -8,24 +8,44 @@
     "version": "v0.0.2",
     "builds": {
       "official-api87": {
-          "file": "ESP32-GATTacker-official-api87.fap",
-          "sha256": "6ae1045672f0bfd1a1eff329a8c4bc2086e6f2af8930bb8414aee3e0af832b58"
+        "file": "ESP32-GATTacker-official-api87.fap",
+        "sha256": "6ae1045672f0bfd1a1eff329a8c4bc2086e6f2af8930bb8414aee3e0af832b58",
+        "family": "official",
+        "version": "1.4.3",
+        "api_major": 87,
+        "api_minor": 1
       },
       "official-api88": {
-          "file": "ESP32-GATTacker-official-api88.fap",
-          "sha256": "ebc8132a0b91b6a7b42259a2b9700a90554bcad2ad1461819429ac260b598d47"
+        "file": "ESP32-GATTacker-official-api88.fap",
+        "sha256": "ebc8132a0b91b6a7b42259a2b9700a90554bcad2ad1461819429ac260b598d47",
+        "family": "official",
+        "version": "1.5.1",
+        "api_major": 88,
+        "api_minor": 2
       },
       "unleashed-api87": {
-          "file": "ESP32-GATTacker-unleashed-api87.fap",
-          "sha256": "37c6e81e0436ff89b9612faad2a1e9ae22b4fc226eeefaaec923d9663293baba"
+        "file": "ESP32-GATTacker-unleashed-api87.fap",
+        "sha256": "37c6e81e0436ff89b9612faad2a1e9ae22b4fc226eeefaaec923d9663293baba",
+        "family": "unleashed",
+        "version": "unlshd-089",
+        "api_major": 87,
+        "api_minor": 8
       },
       "unleashed-api88": {
-          "file": "ESP32-GATTacker-unleashed-api88.fap",
-          "sha256": "a15b54ca8221e1187e1f1b6af70fe12733b9fc53890335971b88e4ccf867e4eb"
+        "file": "ESP32-GATTacker-unleashed-api88.fap",
+        "sha256": "a15b54ca8221e1187e1f1b6af70fe12733b9fc53890335971b88e4ccf867e4eb",
+        "family": "unleashed",
+        "version": "unlshd-090",
+        "api_major": 88,
+        "api_minor": 2
       },
       "unleashed-094-api88": {
         "file": "ESP32-GATTacker-unleashed-094-api88.fap",
-        "sha256": "1a3dff4eb03a5f32154c7ab457d3a0cb1cd1bbf9ca35ac4f6d57f7d8e0dfda74"
+        "sha256": "1a3dff4eb03a5f32154c7ab457d3a0cb1cd1bbf9ca35ac4f6d57f7d8e0dfda74",
+        "family": "unleashed",
+        "version": "unlshd-094",
+        "api_major": 88,
+        "api_minor": 19
       }
     }
   }

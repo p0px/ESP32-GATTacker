@@ -4,6 +4,7 @@ import {
   Outlet,
   createBrowserRouter,
   RouterProvider,
+  useLocation,
   useNavigate,
 } from "react-router-dom";
 
@@ -25,6 +26,7 @@ import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import HomeIcon from '@mui/icons-material/Home';
+import SettingsRemoteIcon from '@mui/icons-material/SettingsRemote';
 import InfoIcon from '@mui/icons-material/Info';
 import Container from '@mui/material/Container';
 import Grid from '@mui/material/Grid';
@@ -33,6 +35,7 @@ import useMediaQuery from "@mui/material/useMediaQuery";
 
 // Custom Components
 import Home from './components/Home';
+import Remote from './components/Remote/Remote';
 import Settings from './components/Settings';
 import About from './components/About';
 import { BoardSessionProvider } from "./components/BLE/BoardSessionProvider";
@@ -107,6 +110,7 @@ const Drawer = styled(MuiDrawer)(
 export const Layout = () => {
   const mobile = useMediaQuery("(max-width:599px)");
   const navigate = useNavigate();
+  const location = useLocation();
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState('');
   const [alert, setAlert] = useState('success');
@@ -117,71 +121,75 @@ export const Layout = () => {
     setMsg('');
   };
 
-  const setupSocket = () => {
-    if (!window.socket || window.socket.readyState === 3) {
-      const socketUrl = new URL("/ws", window.location.href);
-      socketUrl.protocol = socketUrl.protocol === "https:" ? "wss:" : "ws:";
-      const socket = new WebSocket(socketUrl.href);
+  useEffect(() => {
+    let disposed = false;
+    let reconnectTimer;
+    const setupSocket = () => {
+      if (!window.socket || window.socket.readyState === 3) {
+        const socketUrl = new URL("/ws", window.location.href);
+        socketUrl.protocol = socketUrl.protocol === "https:" ? "wss:" : "ws:";
+        const socket = new WebSocket(socketUrl.href);
 
-      socket.onopen = () => {
-        console.log('WebSocket connection established');
-        setShowAlert(false);
-        setMsg('');
+        socket.onopen = () => {
+          console.log('WebSocket connection established');
+          setShowAlert(false);
+          setMsg('');
 
-        if (window.socketCallback) {
-          window.socketCallback({ connected: true });
-        }
-      };
+          if (window.socketCallback) {
+            window.socketCallback({ connected: true });
+          }
+        };
 
-      socket.onmessage = (message) => {
-        const res = JSON.parse(message.data);
+        socket.onmessage = (message) => {
+          const res = JSON.parse(message.data);
 
-        if (res.hasOwnProperty('success')) {
-          if (res.success == false) {
-            setMsg(res.error);
-            setAlert('error');
-            setShowAlert(true);
-          } else {
-            setMsg('Success');
-            setAlert('success');
-            setShowAlert(true);
+          if (Object.hasOwn(res, 'success')) {
+            if (res.success == false) {
+              setMsg(res.error);
+              setAlert('error');
+              setShowAlert(true);
+            } else {
+              setMsg('Success');
+              setAlert('success');
+              setShowAlert(true);
 
-            if (window.onOptSuccess) {
-              window.onOptSuccess();
+              if (window.onOptSuccess) {
+                window.onOptSuccess();
+              }
             }
           }
-        }
 
-        if (window.socketCallback) {
-          window.socketCallback(res);
-        }
-      };
+          if (window.socketCallback) {
+            window.socketCallback(res);
+          }
+        };
 
-      socket.onerror = (error) => {
-        console.error('WebSocket error: ', error);
-      };
+        socket.onerror = (error) => {
+          console.error('WebSocket error: ', error);
+        };
 
-      socket.onclose = () => {
-        console.log('WebSocket connection closed');
-        window.socketCallback?.({ connected: false });
-        setMsg('No Connection');
-        setAlert('error');
-        setShowAlert(true);
+        socket.onclose = () => {
+          if (disposed) return;
+          console.log('WebSocket connection closed');
+          window.socketCallback?.({ connected: false });
+          setMsg('No Connection');
+          setAlert('error');
+          setShowAlert(true);
 
-        setTimeout(() => {
-          setupSocket();
-        }, 500);
-      };
+          reconnectTimer = setTimeout(() => {
+            setupSocket();
+          }, 500);
+        };
 
-      window.socket = socket;
-    }
-  };
-
-  useEffect(() => {
+        window.socket = socket;
+      }
+    };
     setupSocket();
 
     return () => {
-      window.socket.close();
+      disposed = true;
+      clearTimeout(reconnectTimer);
+      window.socket?.close();
     };
   }, []);
 
@@ -215,12 +223,13 @@ export const Layout = () => {
         </DrawerHeader>
         <Divider />
         <List>
-          {['Home', 'Settings', 'About'].map((text, i) => (
+          {['Home', 'Remote', 'Settings', 'About'].map((text, i) => (
             <React.Fragment key={text}>
-              {i === 1 && <Divider />}
+              {i === 2 && <Divider />}
               <ListItem key={text} disablePadding sx={{ display: 'block' }}>
                 <ListItemButton
-                  selected={window.location.pathname.split('/')[1] === `${text.toLowerCase()}`}
+                  aria-label={text}
+                  selected={(location.pathname.split('/')[1] || 'home') === text.toLowerCase()}
                   onClick={() => { navigate(`/${text.toLowerCase()}`); if (mobile) setOpen(false); }}
                   sx={{
                     minHeight: 48,
@@ -236,8 +245,9 @@ export const Layout = () => {
                     }}
                   >
                     {i === 0 && <HomeIcon />}
-                    {i === 1 && <SettingsIcon />}
-                    {i === 2 && <InfoIcon />}
+                    {i === 1 && <SettingsRemoteIcon />}
+                    {i === 2 && <SettingsIcon />}
+                    {i === 3 && <InfoIcon />}
                   </ListItemIcon>
                   <ListItemText primary={text} sx={{ opacity: open ? 1 : 0 }} />
                 </ListItemButton>
@@ -281,6 +291,10 @@ const router = createBrowserRouter([
       {
         path: "home",
         element: <Home />
+      },
+      {
+        path: "remote",
+        element: <Remote />
       },
       {
         path: "settings",

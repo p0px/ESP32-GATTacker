@@ -11,6 +11,7 @@
 #include "network_pair.h"
 #include "agent_api.h"
 #include "capture/capture_wire.h"
+#include "replay/replay.h"
 #include "wifi/ws.h"
 #include "cJSON.h"
 #include <stdatomic.h>
@@ -105,7 +106,8 @@ static void command_task(void *context) {
   (void)context;
   UartPacket packet;
   for (;;) {
-    if (xQueueReceive(incoming, &packet, portMAX_DELAY) == pdTRUE)
+    replay_wire_expire();
+    if (xQueueReceive(incoming, &packet, pdMS_TO_TICKS(1000)) == pdTRUE)
       uart_command_execute(packet.id, packet.text);
   }
 }

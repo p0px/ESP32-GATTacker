@@ -7,6 +7,65 @@ const dist = process.argv.includes("--dist") ? new URL("dist/", root) : null;
 const releases = JSON.parse(await readFile(new URL("public/releases.json", root), "utf8"));
 const manifest = JSON.parse(await readFile(new URL("public/manifest.json", root), "utf8"));
 
+const option = name => {
+  const at = process.argv.indexOf(name);
+  return at < 0 ? null : process.argv[at + 1];
+};
+async function releaseInfo(repository, version) {
+  const response = await fetch(`https://api.github.com/repos/p0px/${repository}/releases/tags/${version}`,
+    { headers: { Accept: "application/vnd.github+json" } });
+  if (!response.ok) throw new Error(`${repository} ${version}: HTTP ${response.status}`);
+  return response.json();
+}
+function publishedDigest(release, file) {
+  const asset = release.assets.find(asset => asset.name === file);
+  if (!/^sha256:[0-9a-f]{64}$/.test(asset?.digest || ""))
+    throw new Error(`${file}: missing GitHub release checksum`);
+  return asset.digest.slice(7);
+}
+
+// Run after both tagged releases exist. Never invent hashes for unpublished files.
+if (process.argv.includes("--update-releases")) {
+  const esp32Version = option("--esp32-version"), flipperVersion = option("--flipper-version");
+  if (![esp32Version, flipperVersion].every(version => /^v\d+\.\d+\.\d+$/.test(version || "")))
+    throw new Error("Provide --esp32-version vX.Y.Z and --flipper-version vX.Y.Z");
+  const [espRelease, appRelease] = await Promise.all([
+    releaseInfo("ESP32-GATTacker", esp32Version),
+    releaseInfo("ESP32-GATTacker-Flipper", flipperVersion),
+  ]);
+  const supportAsset = appRelease.assets.find(asset => asset.name === "supported-firmware.json");
+  if (!supportAsset) throw new Error("Flipper release has no supported-firmware.json");
+  const response = await fetch(supportAsset.browser_download_url);
+  if (!response.ok) throw new Error(`Supported firmware manifest: HTTP ${response.status}`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (digest(bytes) !== publishedDigest(appRelease, supportAsset.name))
+    throw new Error("Supported firmware manifest checksum mismatch");
+  const support = JSON.parse(bytes);
+  if (support.schema !== 1 || support.per_family !== 6 || support.app_version !== flipperVersion ||
+      !Array.isArray(support.targets) || support.targets.length !== 12)
+    throw new Error("Expected six stable firmware targets per family");
+  const builds = {};
+  for (const target of support.targets) {
+    if (!/^(official-\d+\.\d+\.\d+|unleashed-\d{3})$/.test(target.id) || builds[target.id] ||
+        target.file !== `ESP32-GATTacker-${target.id}.fap` ||
+        !["official", "unleashed"].includes(target.family) ||
+        !Number.isInteger(target.api_major) || !Number.isInteger(target.api_minor))
+      throw new Error("Invalid or duplicate Flipper target");
+    const sha256 = publishedDigest(appRelease, target.file);
+    if (sha256 !== target.sha256) throw new Error(`${target.file}: manifest and release hashes differ`);
+    builds[target.id] = { file: target.file, sha256, family: target.family,
+      version: target.version, api_major: target.api_major, api_minor: target.api_minor };
+  }
+  for (const family of ["official", "unleashed"])
+    if (Object.values(builds).filter(build => build.family === family).length !== 6)
+      throw new Error(`${family}: expected six builds`);
+  const file = `esp-gattacker-${esp32Version}.bin`;
+  releases.esp32 = { version: esp32Version, file, sha256: publishedDigest(espRelease, file) };
+  releases.flipper = { version: flipperVersion, builds };
+  manifest.version = esp32Version.slice(1);
+  manifest.builds[0].parts[0].path = `firmware/${file}`;
+}
+
 // CI builds the FAPs on Linux, which can change their bytes from local builds.
 // Use GitHub's release digests for the files actually published to users.
 if (dist) {
@@ -80,4 +139,8 @@ const assets = [
 for (const [repository, version, asset] of assets) {
   const bytes = await readAsset(repository, version, asset);
   if (dist) await writeFile(new URL(`firmware/${asset.file}`, dist), bytes);
+}
+if (process.argv.includes("--update-releases")) {
+  await writeFile(new URL("public/releases.json", root), JSON.stringify(releases, null, 2)+"\n");
+  await writeFile(new URL("public/manifest.json", root), JSON.stringify(manifest, null, 2)+"\n");
 }

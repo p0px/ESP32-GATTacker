@@ -1,12 +1,12 @@
 import "esp-web-tools/dist/install-button.js";
 import { FlipperClient, selectBuild } from "./flipper";
-import type { AppBuildId } from "./flipper";
+import type { AppBuildId, SupportedBuild } from "./flipper";
 import "./style.css";
 
 type ReleaseAsset = { file: string; sha256: string };
 type Releases = {
   esp32: ReleaseAsset & { version: string };
-  flipper: { version: string; builds: Record<AppBuildId, ReleaseAsset> };
+  flipper: { version: string; builds: Record<AppBuildId, ReleaseAsset & SupportedBuild> };
 };
 
 const eraseConfirm = required<HTMLInputElement>("erase-confirm");
@@ -123,10 +123,16 @@ async function loadReleases(): Promise<void> {
     const appFailure = checks.find((check) => check.status === "rejected");
     if (!appFailure) {
       for (const { id, asset } of choices) {
-        const link = required<HTMLAnchorElement>(`download-${id}`);
+        const row = document.createElement("dd");
+        const label = document.createElement("span");
+        label.textContent = `${asset.version.replace("unlshd-", "")} · API ${asset.api_major}.${asset.api_minor}`;
+        const link = document.createElement("a");
+        link.id = `download-${id}`;
+        link.textContent = "Download .fap";
         link.href = assetUrl(asset.file);
         link.download = asset.file;
-        link.hidden = false;
+        row.append(label, link);
+        required<HTMLElement>(`builds-${asset.family}`).append(row);
       }
     } else if (appFailure.status === "rejected") {
       showStatus(flipperStatus, appFailure.reason.message, true);
@@ -156,7 +162,7 @@ async function installFlipper(): Promise<void> {
     // Port selection must happen before an asynchronous download to retain user activation.
     await client.connect();
     const firmware = await client.firmwareInfo();
-    const build = selectBuild(firmware);
+    const build = selectBuild(firmware, releases.flipper.builds);
     const asset = releases.flipper.builds[build.id];
     showStatus(flipperStatus,
       `Detected ${build.variant} ${firmware.version} (API ${build.api}). Checking app…`);

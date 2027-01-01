@@ -16,6 +16,7 @@ controls it over GPIO UART and can save captures to SD.
 - Scan BLE devices, run GATT proxy sessions, and inspect live requests and responses.
 - Edit traffic hooks in the web UI. The web UI and Flipper share session state.
 - Record HCI traffic as PCAPNG in PSRAM, then download it or copy it to Flipper SD.
+- Replay saved captures from the web UI or Flipper.
 - Host a setup AP or join Wi-Fi; use the access-key-protected MCP endpoint for automation.
 
 ## Install
@@ -101,6 +102,5 @@ before building.
 
 ## Bugs / TODO
 
-- Replaying from PCAPNGs
 - Supports unencrypted GATT operations (LE Security Mode 1, Level 1); paired and
   encrypted GATT sessions are not yet supported.

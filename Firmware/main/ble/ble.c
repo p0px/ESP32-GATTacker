@@ -1,4 +1,5 @@
 #include "ble/ble.h"
+#include "advertised_name.h"
 
 #define TAG "ble"
 
@@ -12,10 +13,16 @@ SemaphoreHandle_t scan_complete_semaphore;
 static int requested_scan_seconds;
 
 // Function to add a device to the array
-static void add_device(esp_bd_addr_t bd_addr, const char *name, int rssi) {
+static void add_device(esp_bd_addr_t bd_addr, const char *name, unsigned name_type, int rssi, esp_ble_addr_type_t type) {
   // Check if the device is already in the list
   for (int i = 0; i < device_count; i++) {
     if (memcmp(devices[i].bd_addr, bd_addr, sizeof(esp_bd_addr_t)) == 0) {
+      if (*name && name_type>=devices[i].name_type) {
+        snprintf(devices[i].name, sizeof(devices[i].name), "%s", name);
+        devices[i].name_type=name_type;
+      }
+      devices[i].rssi = rssi;
+      devices[i].address_type = type;
       return;
     }
   }
@@ -25,7 +32,9 @@ static void add_device(esp_bd_addr_t bd_addr, const char *name, int rssi) {
     memcpy(devices[device_count].bd_addr, bd_addr, sizeof(esp_bd_addr_t));
     strncpy(devices[device_count].name, name, ESP_BLE_ADV_DATA_LEN_MAX);
     devices[device_count].name[ESP_BLE_ADV_DATA_LEN_MAX] = '\0';
+    devices[device_count].name_type=name_type;
     devices[device_count].rssi = rssi;
+    devices[device_count].address_type = type;
     device_count++;
   }
 }
@@ -123,19 +132,19 @@ static void esp_gap_cb(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t *par
     case ESP_GAP_BLE_SCAN_RESULT_EVT: {
       switch (param->scan_rst.search_evt) {
         case ESP_GAP_SEARCH_INQ_RES_EVT: {
-          uint8_t adv_name_len = 0;
-          uint8_t *adv_name = esp_ble_resolve_adv_data(param->scan_rst.ble_adv,
-                                                      ESP_BLE_AD_TYPE_NAME_CMPL,
-                                                      &adv_name_len);
           char name[ESP_BLE_ADV_DATA_LEN_MAX + 1] = "";
-          if (adv_name && adv_name_len > 0 && adv_name_len < sizeof(name)) {
-            strncpy(name, (char *)adv_name, adv_name_len);
-            name[adv_name_len] = '\0';
-          }
+          unsigned name_type=ble_advertised_name(param->scan_rst.ble_adv,
+              param->scan_rst.adv_data_len,param->scan_rst.scan_rsp_len,name,sizeof(name));
 
-          if (param->scan_rst.flag & 0x02) {
-            // Only target connectable devices for now
-            add_device(param->scan_rst.bda, name, param->scan_rst.rssi);
+          if (param->scan_rst.ble_evt_type == ESP_BLE_EVT_CONN_ADV ||
+              param->scan_rst.ble_evt_type == ESP_BLE_EVT_CONN_DIR_ADV) {
+            add_device(param->scan_rst.bda, name, name_type, param->scan_rst.rssi, param->scan_rst.ble_addr_type);
+          } else if (param->scan_rst.ble_evt_type == ESP_BLE_EVT_SCAN_RSP) {
+            for (int i = 0; i < device_count; i++)
+              if (!memcmp(devices[i].bd_addr, param->scan_rst.bda, 6)) {
+                add_device(param->scan_rst.bda, name, name_type, param->scan_rst.rssi, param->scan_rst.ble_addr_type);
+                break;
+              }
           }
           break;
         }

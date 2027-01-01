@@ -31,13 +31,31 @@ jobs:
         run: |
           cd UI
           npm ci
+          npm run lint
+          npm test
           npm run build
           cd ..
           python3 scripts/check_packaged_ui.py
 
+  host-tests:
+    name: Firmware host tests
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf@sha256:05cbfc42ed2e987b8026722c15bf1d8523d3e4fd1b4ac04d2e4056f5e0918b99
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install host test dependencies
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libcjson-dev tshark
+      - name: Run production parsers and replay worker tests
+        run: runuser -u nobody -- python -B -m unittest discover -s Firmware/tests -v
+
   firmware:
     name: ESP32-S3 firmware
-    needs: web
+    needs: [web, host-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:

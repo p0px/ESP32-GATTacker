@@ -18,6 +18,9 @@ extern "C" {
 
 void gatt_web_event(GattAttackWebEventParams *params);
 void gatt_app_init(void);
+bool gatt_replay_claim(void);
+void gatt_replay_release(void);
+bool gatt_replay_owned(void);
 bool gatt_parse_mac(const char *text, uint8_t address[6]);
 char *gatt_state_json(int state);
 

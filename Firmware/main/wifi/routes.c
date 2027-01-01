@@ -2,6 +2,7 @@
 #include "control_http.h"
 #include "capture/capture_http.h"
 #include "wifi/traffic_http.h"
+#include "replay/replay.h"
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -61,7 +62,7 @@ static esp_err_t main_handler(httpd_req_t *req) {
 
   // Browser routes share the SPA entry point on both the AP and station IP.
   if (!strcmp(req->uri, "/home") || !strcmp(req->uri, "/settings") ||
-      !strcmp(req->uri, "/about")) {
+      !strcmp(req->uri, "/about") || !strcmp(req->uri, "/remote")) {
     strlcat(filepath, "/index.html", sizeof(filepath));
   } else if (req->uri[strlen(req->uri) - 1] == '/') {
     strlcat(filepath, "/index.html", sizeof(filepath));
@@ -185,7 +186,7 @@ esp_err_t start_rest_server(void) {
   httpd_handle_t server = NULL;
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
   config.close_fn = ws_on_close_handler;
-  config.max_uri_handlers = 20;
+  config.max_uri_handlers = 28;
   config.uri_match_fn = httpd_uri_match_wildcard;
   config.lru_purge_enable = true;
   config.max_open_sockets = 10;
@@ -224,6 +225,7 @@ esp_err_t start_rest_server(void) {
   ESP_ERROR_CHECK(capture_http_register(server));
   ESP_ERROR_CHECK(traffic_http_register(server));
   ESP_ERROR_CHECK(mcp_http_register(server));
+  ESP_ERROR_CHECK(replay_http_register(server));
   httpd_register_uri_handler(server, &app);
 
   return ESP_OK;
