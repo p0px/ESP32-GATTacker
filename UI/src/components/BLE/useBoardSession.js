@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { isHookValue } from "./hookValue";
 import { startTrafficFeed } from "./trafficFeed";
 import { useHookControl } from "./useHookControl";
@@ -30,8 +30,11 @@ export function useBoardSession() {
   const state = session.state;
   const [connected, setConnected] = useState(false);
   const [results, setResults] = useState([]);
+  const [resultsRevision, setResultsRevision] = useState(0);
   const [selectedMac, setSelectedMac] = useState("");
   const hooks = useHookControl();
+  const pollHooks = useEffectEvent(hooks.poll);
+  const receiveHooks = useEffectEvent(hooks.receive);
   const [error, setError] = useState("");
   const [hookError, setHookError] = useState("");
   const [messages, setMessages] = useState([]);
@@ -114,7 +117,7 @@ export function useBoardSession() {
       if (open && !(scan.current.state >= 3 && requestLinks()))
         window.socket.send(JSON.stringify({ opt: 2, action: "status" }));
       if (open && scan.current.state === 2) requestResults();
-      hooks.poll();
+      pollHooks();
       if (request.current.action && Date.now() - request.current.time > 30000) {
         setError("The board has not confirmed the action. Check its connection and try again.");
         request.current.action = "";
@@ -124,7 +127,7 @@ export function useBoardSession() {
     const callback = (data) => {
       // Hook replies stay synchronous; UI telemetry is batched separately.
       if (data.onRead || data.onWrite) replyToHook(data);
-      hooks.receive(data);
+      receiveHooks(data);
       if ("connected" in data) {
         setConnected(Boolean(data.connected));
         setSession(previous => ({ state: data.connected ? -1 : previous.state }));
@@ -197,6 +200,7 @@ export function useBoardSession() {
         scan.current.loaded = true;
         scan.current.requestedAt = 0;
         setResults(data.results);
+        setResultsRevision(revision => revision + 1);
       }
       if (data.msg || data.operation) enqueue(data);
     };
@@ -218,7 +222,7 @@ export function useBoardSession() {
   }, []);
 
   const clearMessages = () => { queue.current = []; setMessages([]); };
-  return { state, session, connected, results, selectedMac, select,
+  return { state, session, connected, results, resultsRevision, selectedMac, select,
     hooksEnabled: hooks.enabled,
     hooksPending: hooks.pending, toggleHooks: hooks.toggle,
     error, hookError: hooks.error || hookError, messages, pending,

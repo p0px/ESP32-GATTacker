@@ -9,6 +9,7 @@
 #include "rules.h"
 #include "capture/capture_wire.h"
 #include "capture/capture_store.h"
+#include "replay/replay.h"
 #include <stdlib.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -172,6 +173,8 @@ static void execute(uint16_t id, char **f, size_t count) {
   char response[96];
   GattAttackWebEventParams params = {.action = f[0], .id = -1};
   if (!strcmp(f[0], "hello")) {
+    uart_bridge_event("replay_capability\treplay_v1");
+    uart_bridge_event("replay_capture_capability\tpcap_v1");
     result = "ok\tGATTacker UART v1";
     bool capture = capture_store_ring() != NULL;
     uart_bridge_event(capture ? "capabilities\thci_pcapng" : "capabilities\t");
@@ -210,8 +213,8 @@ static void execute(uint16_t id, char **f, size_t count) {
   } else if (!strcmp(f[0], "start")) {
     if (count != 2 || !gatt_parse_mac(f[1], NULL))
       result = "error\tinvalid target address";
-    else if (gattAttackState != GATT_ATTACK_STATE_HOME &&
-             gattAttackState != GATT_ATTACK_STATE_SCAN_RES)
+    else if (gatt_replay_owned() || (gattAttackState != GATT_ATTACK_STATE_HOME &&
+             gattAttackState != GATT_ATTACK_STATE_SCAN_RES))
       result = "error\tboard busy";
     else {
       params.mac = f[1];
@@ -261,6 +264,7 @@ void uart_command_execute(uint16_t id, const char *text) {
   snprintf(record, sizeof(record), "%s", text);
   char *fields[12];
   size_t count = wire_fields(record, fields, 12);
+  if (count && replay_wire_command(id, fields, count)) return;
   if (count && capture_wire_receive(fields, count)) return;
   if (count && capture_wire_command(id, fields, count)) {
     uart_command_state();

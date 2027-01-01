@@ -14,12 +14,29 @@
 #include "wifi/ws.h"
 #include "cJSON.h"
 #include "uart/uart_bridge.h"
+#include "replay/replay.h"
 
 #define TAG "GattAttackApp"
 
 extern bool connected;
 static void scan_devices(void);
 static SemaphoreHandle_t session_mutex;
+static atomic_bool replay_owned;
+
+bool gatt_replay_owned(void) { return atomic_load(&replay_owned); }
+bool gatt_replay_claim(void) {
+  xSemaphoreTake(session_mutex, portMAX_DELAY);
+  bool available = !replay_owned && (gattAttackState == GATT_ATTACK_STATE_HOME ||
+                                    gattAttackState == GATT_ATTACK_STATE_SCAN_RES);
+  if (available) replay_owned = true;
+  xSemaphoreGive(session_mutex);
+  return available;
+}
+void gatt_replay_release(void) {
+  xSemaphoreTake(session_mutex, portMAX_DELAY);
+  replay_owned = false;
+  xSemaphoreGive(session_mutex);
+}
 
 static atomic_bool hooks_enabled = false;
 static atomic_int hook_fault = 0; // 1 = deadline, 2 = transport queue
@@ -182,6 +199,7 @@ char *gatt_state_json(int state) {
   cJSON *res = cJSON_CreateObject();
   if (!res) return NULL;
   cJSON_AddNumberToObject(res, "state", state);
+  cJSON_AddBoolToObject(res, "replay_owned", gatt_replay_owned());
   char selected[18];
   char target[18];
   uart_bridge_selected_mac(selected, sizeof(selected));
@@ -249,6 +267,7 @@ static void scan_devices(void) {
 
 static void stop_session(void) {
   xSemaphoreTake(session_mutex, portMAX_DELAY);
+  if (replay_owned) { xSemaphoreGive(session_mutex); return; }
   if (gattAttackState == GATT_ATTACK_STATE_SCANNING ||
       gattAttackState == GATT_ATTACK_STATE_HOME) {
     xSemaphoreGive(session_mutex);
@@ -264,9 +283,10 @@ static void stop_session(void) {
 
 static void start_session(esp_bd_addr_t target) {
   xSemaphoreTake(session_mutex, portMAX_DELAY);
-  if (gattAttackState != GATT_ATTACK_STATE_HOME &&
-      gattAttackState != GATT_ATTACK_STATE_SCAN_RES) {
+  if (replay_owned || (gattAttackState != GATT_ATTACK_STATE_HOME &&
+      gattAttackState != GATT_ATTACK_STATE_SCAN_RES)) {
     xSemaphoreGive(session_mutex);
+    send_error("Radio busy; disconnect Remote or stop the current session first");
     return;
   }
   char target_mac[18];
@@ -319,9 +339,10 @@ void gatt_web_event(GattAttackWebEventParams *ps) {
   }
 
   if (strcmp(ps->action, "scan") == 0) {
+    if (!replay_prepare_scan()) { send_error("Replay is running; cancel it before scanning"); return; }
     xSemaphoreTake(session_mutex, portMAX_DELAY);
-    if (gattAttackState != GATT_ATTACK_STATE_HOME &&
-        gattAttackState != GATT_ATTACK_STATE_SCAN_RES) {
+    if (replay_owned || (gattAttackState != GATT_ATTACK_STATE_HOME &&
+        gattAttackState != GATT_ATTACK_STATE_SCAN_RES)) {
       xSemaphoreGive(session_mutex);
       return;
     }

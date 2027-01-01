@@ -9,12 +9,14 @@
 #include "ble/GattAttackApp.h"
 #include "esp_log.h"
 #include "esp_system.h"
+#include "replay/replay.h"
 
 #define TAG "main"
 
 void app_main(void) {
   ESP_LOGI(TAG, "Reset reason: %d", (int)esp_reset_reason());
   gatt_app_init();
+  replay_init();
   CaptureRing *capture = capture_ring_create();
   capture_vhci_attach(capture);
   capture_store_init(capture);

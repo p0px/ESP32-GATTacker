@@ -180,6 +180,14 @@ test("uploads, reads back, and backs up an existing Flipper app", async () => {
 });
 
 test("selects each app build from the connected firmware", () => {
+  const builds = Object.fromEntries([
+    ...["1.5.1", "1.4.3", "1.4.2", "1.3.4", "1.2.0", "1.1.2"].map((version, i) =>
+      [`official-${version}`, { family: "official" as const, version,
+        api_major: [88, 87, 87, 86, 79, 78][i], api_minor: [2, 1, 1, 0, 2, 1][i] }]),
+    ...[99, 98, 97, 96, 95, 94].map((release, i) => [`unleashed-${release.toString().padStart(3, "0")}`,
+      { family: "unleashed" as const, version: `unlshd-${release.toString().padStart(3, "0")}`,
+        api_major: 88, api_minor: [44, 39, 30, 30, 26, 19][i] }]),
+  ]);
   const official = {
     version: "1.5.1",
     apiMajor: 88,
@@ -187,26 +195,25 @@ test("selects each app build from the connected firmware", () => {
     fork: "Official",
     originGit: null,
   };
-  assert.deepEqual(selectBuild(official),
-    { id: "official-api88", variant: "official", api: "88" });
-  assert.deepEqual(selectBuild({ ...official, version: "1.4.3", apiMajor: 87 }),
-    { id: "official-api87", variant: "official", api: "87" });
+  for (const [id, build] of Object.entries(builds)) {
+    assert.deepEqual(selectBuild({ ...official, version: build.version,
+      apiMajor: build.api_major, apiMinor: build.api_minor,
+      fork: build.family === "official" ? "Official" : "Unleashed" }, builds),
+    { id, variant: build.family, api: String(build.api_major) });
+  }
   const unleashed = { ...official, fork: "Unleashed", originGit: null };
-  assert.deepEqual(selectBuild({ ...unleashed, version: "unlshd-089", apiMajor: 87 }),
-    { id: "unleashed-api87", variant: "unleashed", api: "87" });
-  assert.deepEqual(selectBuild({ ...unleashed, version: "unlshd-090" }),
-    { id: "unleashed-api88", variant: "unleashed", api: "88" });
-  assert.deepEqual(selectBuild({ ...unleashed, version: "unlshd-094e" }),
-    { id: "unleashed-094-api88", variant: "unleashed", api: "88" });
+  assert.deepEqual(selectBuild({ ...unleashed, version: "unlshd-094e", apiMinor: 19 }, builds),
+    { id: "unleashed-094", variant: "unleashed", api: "88" });
   assert.deepEqual(selectBuild({ ...official, fork: null,
-    version: "unlshd-094e",
-    originGit: "https://github.com/DarkFlippers/unleashed-firmware" }),
-    { id: "unleashed-094-api88", variant: "unleashed", api: "88" });
-  assert.throws(() => selectBuild({ ...unleashed, version: "unlshd-093" }),
+    version: "unlshd-094e", apiMinor: 19,
+    originGit: "https://github.com/DarkFlippers/unleashed-firmware" }, builds),
+    { id: "unleashed-094", variant: "unleashed", api: "88" });
+  assert.throws(() => selectBuild({ ...unleashed, version: "unlshd-093" }, builds),
     /matching app build/);
-  assert.throws(() => selectBuild({ ...official, version: "1.5.2" }),
+  assert.throws(() => selectBuild({ ...official, version: "1.5.2" }, builds),
     /matching app build/);
-  assert.throws(() => selectBuild({ ...official, apiMajor: 86 }), /API 87 and 88/);
-  assert.throws(() => selectBuild({ ...official, apiMajor: null }), /Could not read/);
-  assert.throws(() => selectBuild({ ...official, fork: "Momentum" }), /Could not identify/);
+  assert.throws(() => selectBuild({ ...official, apiMajor: 86 }, builds), /matching app build/);
+  assert.throws(() => selectBuild({ ...official, apiMinor: 1 }, builds), /matching app build/);
+  assert.throws(() => selectBuild({ ...official, apiMajor: null }, builds), /Could not read/);
+  assert.throws(() => selectBuild({ ...official, fork: "Momentum" }, builds), /Could not identify/);
 });

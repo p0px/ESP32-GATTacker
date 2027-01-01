@@ -1,4 +1,4 @@
-idf_component_register(SRC_DIRS "." "ble" "wifi" "uart" "capture" "agent"
+idf_component_register(SRC_DIRS "." "ble" "wifi" "uart" "capture" "agent" "replay"
                        INCLUDE_DIRS "." "../include" "../components/capture_ring"
                                     "../components/network_config"
                                     "../components/uart_wire" "../components/pcapng"

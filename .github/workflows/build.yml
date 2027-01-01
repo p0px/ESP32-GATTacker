@@ -30,14 +30,54 @@ jobs:
       - name: Build packaged UI
         run: |
           cd UI
-          npm ci
+          npm ci --ignore-scripts
+          npm audit
+          npm run lint
+          npm test
           npm run build
           cd ..
           python3 scripts/check_packaged_ui.py
 
+  installer:
+    name: Installer
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: installer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm audit
+      - run: npm test
+      - run: npm run build
+
+  host-tests:
+    name: Firmware host tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: espressif/idf@sha256:05cbfc42ed2e987b8026722c15bf1d8523d3e4fd1b4ac04d2e4056f5e0918b99
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install host test dependencies
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libcjson-dev tshark
+      - name: Run production parsers and replay worker tests
+        run: runuser -u nobody -- python -B -m unittest discover -s Firmware/tests -v
+
   firmware:
     name: ESP32-S3 firmware
-    needs: web
+    needs: [web, host-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
@@ -72,21 +112,44 @@ jobs:
             Firmware/build/spiffs.bin
           if-no-files-found: error
 
-  release:
-    name: GitHub release
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: firmware
+  ci:
+    name: CI
+    if: always()
+    needs: [web, installer, host-tests, firmware]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write # Required only to create the GitHub release.
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require every check to pass
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: python3 -c 'import json,os; assert all(job["result"] == "success" for job in json.loads(os.environ["RESULTS"]).values())'
+
+  release-checks:
+    name: Validate release source
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Verify release commit is on main
-        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+  release:
+    name: GitHub release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [ci, release-checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write # Only this approved job can publish; it executes no repository code.
+    steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: firmware-${{ github.sha }}
@@ -101,4 +164,5 @@ jobs:
             exit 1
           fi
           gh release create "$GITHUB_REF_NAME" release/esp-gattacker-*.bin \
-            --generate-notes --verify-tag
+            --generate-notes --verify-tag --draft
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

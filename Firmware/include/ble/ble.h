@@ -26,7 +26,9 @@ extern "C" {
 typedef struct {
   esp_bd_addr_t bd_addr;
   char name[ESP_BLE_ADV_DATA_LEN_MAX + 1];
+  uint8_t name_type;
   int rssi;
+  esp_ble_addr_type_t address_type;
 } ble_device_t;
 
 extern ble_device_t devices[50];

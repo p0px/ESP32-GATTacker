@@ -36,6 +36,10 @@ littlefs_create_partition_image(spiffs data FLASH_IN_PROJECT)
 # Custom target to merge binaries
 set(RELEASE_BIN_NAME "esp-gattacker-${GIT_VERSION}.bin")
 
+# The filesystem target rebuilds every time. Finish it and the bootloader before
+# the app's post-build merge so the release image cannot contain stale web assets.
+add_dependencies(app littlefs_spiffs_bin bootloader)
+
 add_custom_command(TARGET app POST_BUILD
   COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/merge_firmware.py
     --output ${CMAKE_BINARY_DIR}/${RELEASE_BIN_NAME}

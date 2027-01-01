@@ -26,51 +26,36 @@ export type FirmwareInfo = {
 };
 
 export type FirmwareVariant = "official" | "unleashed";
-export type SupportedApi = "87" | "88";
-export type AppBuildId = "official-api87" | "official-api88" | "unleashed-api87" |
-  "unleashed-api88" | "unleashed-094-api88";
-export type AppBuild = { id: AppBuildId; variant: FirmwareVariant; api: SupportedApi };
+export type AppBuildId = string;
+export type SupportedBuild = {
+  family: FirmwareVariant;
+  version: string;
+  api_major: number;
+  api_minor: number;
+};
+export type AppBuild = { id: AppBuildId; variant: FirmwareVariant; api: string };
 
-export function selectBuild(info: FirmwareInfo): AppBuild {
+export function selectBuild(info: FirmwareInfo, builds: Record<AppBuildId, SupportedBuild>): AppBuild {
   if (info.apiMajor === null) {
     throw new Error("Could not read the Flipper firmware API. Check Settings → About.");
   }
   const api = String(info.apiMajor);
-  if (api !== "87" && api !== "88") {
-    throw new Error(`Flipper firmware ${info.version} uses API ${api}. ` +
-      "This installer supports API 87 and 88. Update your Flipper or build from source.");
-  }
   const fork = info.fork?.trim().toLowerCase();
   const origin = info.originGit?.toLowerCase() ?? "";
   const official = fork === "official" ||
     origin.includes("flipperdevices/flipperzero-firmware");
   const unleashed = fork === "unleashed" ||
     origin.includes("darkflippers/unleashed-firmware");
-  if (official && !unleashed) {
-    const expected = api === "87" ? "1.4.3" : "1.5.1";
-    if (info.version !== expected) {
-      throw new Error(`Official ${info.version} (API ${api}) needs a matching app build. ` +
-        "Update to a listed release or build from source.");
-    }
-    return { id: `official-api${api}`, variant: "official", api };
-  }
-  if (unleashed && !official) {
-    const release = /^unlshd-(\d{3})[a-z]?$/i.exec(info.version);
-    const number = release ? Number(release[1]) : null;
-    if (number === 89 && api === "87") {
-      return { id: "unleashed-api87", variant: "unleashed", api };
-    }
-    if (number === 90 && api === "88") {
-      return { id: "unleashed-api88", variant: "unleashed", api };
-    }
-    if (number === 94 && api === "88") {
-      return { id: "unleashed-094-api88", variant: "unleashed", api };
-    }
-    throw new Error(`Unleashed ${info.version} (API ${api}) needs a matching app build. ` +
-      "Update to a listed release or build from source.");
-  }
-  throw new Error("Could not identify Official or Unleashed firmware. " +
+  if (official === unleashed) throw new Error("Could not identify Official or Unleashed firmware. " +
     "Use a manual download or build the app for your firmware.");
+  const variant: FirmwareVariant = official ? "official" : "unleashed";
+  const version = unleashed ? info.version.replace(/^(unlshd-\d{3})[a-z]$/i, "$1") : info.version;
+  const match = Object.entries(builds).find(([, build]) => build.family === variant &&
+    build.version === version && build.api_major === info.apiMajor &&
+    info.apiMinor !== null && info.apiMinor >= build.api_minor);
+  if (!match) throw new Error(`${variant} ${info.version} (API ${api}) needs a matching app build. ` +
+    "Choose a supported release shown below or build from source.");
+  return { id: match[0], variant, api };
 }
 
 type SerialPort = {
