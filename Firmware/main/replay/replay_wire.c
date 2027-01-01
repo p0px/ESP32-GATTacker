@@ -112,7 +112,10 @@ bool replay_wire_command(uint16_t id, char **f, size_t n) {
   }
   else if (!strcmp(f[0], "replay_cancel") && n == 2) ok = replay_cancel("flipper", f[1], error);
   else if (!strcmp(f[0], "replay_disconnect") && n == 1) ok = replay_disconnect("flipper", NULL, error);
-  touched = xTaskGetTickCount();
+  /* Status polling and rejected commands must not keep an abandoned file alive. */
+  if (ok && upload && (!strcmp(f[0], "replay_upload_begin") ||
+      !strcmp(f[0], "replay_capture_begin") || !strcmp(f[0], "replay_upload_chunk") ||
+      !strcmp(f[0], "replay_capture_commit"))) touched = xTaskGetTickCount();
   char reply[160];
   snprintf(reply, sizeof(reply), "%s\t%s", ok ? "ok" : "error", ok ? "replay" : error);
   uart_emit_wait(WireReply, id, reply, 250);

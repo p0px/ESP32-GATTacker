@@ -60,10 +60,16 @@ int main(int argc,char **argv) {
   command("replay_capture_commit\tcapture",true);command("replay_capture_select\tcapture\t0",true);
   tick+=61001;replay_wire_expire();
   command("replay_run\tafter-idle\t01:02:03:04:05:06\tcapture",true);assert(runs==1);
-  command("replay_capture_begin\tabandoned\t24\tVGVzdA==",true);
-  tick+=61001;replay_wire_expire();
+  command("replay_capture_begin\tabandoned\t4194304\tVGVzdA==",true);
+  for(unsigned i=0;i<121;i++) { tick+=500; command("replay_status",true); }
+  assert(!upload && !profile && !length);
   command("replay_run\tmissing\t01:02:03:04:05:06\tabandoned",false);
   assert(strstr(reply,"Replay file expired")&&runs==1);
+  command("replay_upload_begin\tprogress\t6",true);
+  tick+=59000;command("replay_upload_chunk\tprogress\t0\te30=",true);
+  tick+=59000;command("replay_status",true);assert(upload && used==2);
+  command("replay_upload_chunk\twrong-token\t2\te30=",false);
+  tick+=1001;command("replay_status",true);assert(!upload);
   puts("Prepared capture survives idle; abandoned upload expires without execution");
   return 0;
 }

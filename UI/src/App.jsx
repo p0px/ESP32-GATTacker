@@ -39,6 +39,7 @@ import Remote from './components/Remote/Remote';
 import Settings from './components/Settings';
 import About from './components/About';
 import { BoardSessionProvider } from "./components/BLE/BoardSessionProvider";
+import { startBoardSocket } from "./components/BLE/boardSocket.js";
 
 const drawerWidth = 200;
 
@@ -121,77 +122,36 @@ export const Layout = () => {
     setMsg('');
   };
 
-  useEffect(() => {
-    let disposed = false;
-    let reconnectTimer;
-    const setupSocket = () => {
-      if (!window.socket || window.socket.readyState === 3) {
-        const socketUrl = new URL("/ws", window.location.href);
-        socketUrl.protocol = socketUrl.protocol === "https:" ? "wss:" : "ws:";
-        const socket = new WebSocket(socketUrl.href);
-
-        socket.onopen = () => {
-          console.log('WebSocket connection established');
-          setShowAlert(false);
-          setMsg('');
-
-          if (window.socketCallback) {
-            window.socketCallback({ connected: true });
-          }
-        };
-
-        socket.onmessage = (message) => {
-          const res = JSON.parse(message.data);
-
-          if (Object.hasOwn(res, 'success')) {
-            if (res.success == false) {
-              setMsg(res.error);
-              setAlert('error');
-              setShowAlert(true);
-            } else {
-              setMsg('Success');
-              setAlert('success');
-              setShowAlert(true);
-
-              if (window.onOptSuccess) {
-                window.onOptSuccess();
-              }
-            }
-          }
-
-          if (window.socketCallback) {
-            window.socketCallback(res);
-          }
-        };
-
-        socket.onerror = (error) => {
-          console.error('WebSocket error: ', error);
-        };
-
-        socket.onclose = () => {
-          if (disposed) return;
-          console.log('WebSocket connection closed');
-          window.socketCallback?.({ connected: false });
-          setMsg('No Connection');
+  useEffect(() => startBoardSocket({
+    onOpen: () => {
+      setShowAlert(false);
+      setMsg('');
+      window.socketCallback?.({ connected: true });
+    },
+    onMessage: message => {
+      const res = JSON.parse(message.data);
+      if (Object.hasOwn(res, 'success')) {
+        if (res.success == false) {
+          setMsg(res.error);
           setAlert('error');
           setShowAlert(true);
-
-          reconnectTimer = setTimeout(() => {
-            setupSocket();
-          }, 500);
-        };
-
-        window.socket = socket;
+        } else {
+          setMsg('Success');
+          setAlert('success');
+          setShowAlert(true);
+          window.onOptSuccess?.();
+        }
       }
-    };
-    setupSocket();
-
-    return () => {
-      disposed = true;
-      clearTimeout(reconnectTimer);
-      window.socket?.close();
-    };
-  }, []);
+      window.socketCallback?.(res);
+    },
+    onError: error => console.error('WebSocket error: ', error),
+    onClose: () => {
+      window.socketCallback?.({ connected: false });
+      setMsg('No Connection');
+      setAlert('error');
+      setShowAlert(true);
+    },
+  }), []);
 
   return (
     <BoardSessionProvider><Box sx={{ display: 'flex' }}>

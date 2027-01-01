@@ -146,9 +146,10 @@ replay_status
 
 Chunks contain up to 384 decoded bytes. Offsets must be contiguous, or an identical
 duplicate of already received bytes. Commit checks complete size and validates the
-whole JSON before it becomes executable. Incomplete raw uploads expire after 60
-seconds without replay commands. A prepared profile remains until another upload,
-explicit abort, or board restart. Uploading never connects or writes to a BLE device.
+whole JSON before it becomes executable. Raw uploads expire after 60 seconds
+without accepted upload commands; status polling does not extend this limit.
+Flipper aborts failed or cancelled imports. A prepared profile remains until another
+upload, explicit abort, or board restart. Uploading never connects or writes to a BLE device.
 Capture uploads use the same chunk command. Capture commit validates the complete
 container and emits `replay_capture_count<TAB>TOKEN<TAB>COUNT`, followed by
 `replay_capture_connection<TAB>TOKEN<TAB>INDEX<TAB>MAC<TAB>START_PACKET` for each
